@@ -50,7 +50,7 @@ import {
   type AvailableModels,
 } from "./schemas.ts";
 
-export const antigravityConnectorVersion = "0.1.1";
+export const antigravityConnectorVersion = "0.1.2";
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -307,7 +307,8 @@ export function createAntigravityConnector(options: AntigravityConnectorOptions 
           metrics.push(quotaMetric(id, bucket.remainingFraction, bucket.resetTime));
         }
       }
-      // A Google AI Pro summary of 2026-11-01 reported 3p-5h but no Gemini buckets; fetchAvailableModels has them.
+      // Without the CLI user agent a Google AI Pro summary reported 3p-5h but no Gemini buckets (2026-11-01,
+      // explained 2026-11-25). Kept as a fallback should the summary omit them again.
       const summaryGemini = metrics.find((m) => m.providerMetricKey === "quota.gemini-5h");
       if (seen.has("3p-5h") && summaryGemini?.availability !== "available") {
         try {

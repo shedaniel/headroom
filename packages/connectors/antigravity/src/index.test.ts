@@ -12,6 +12,7 @@ import {
   userInfoUrl,
 } from "./endpoints.ts";
 import modelsFixture from "./fixtures/fetch-available-models.json";
+import quotaProFixture from "./fixtures/quota-summary-pro.json";
 import quotaFixture from "./fixtures/quota-summary.json";
 import { buildAuthorizationUrl, codeFromInput, createAntigravityConnector } from "./index.ts";
 
@@ -37,7 +38,8 @@ const identity = {
   label: "x",
   assurance: "strong" as const,
 };
-const daily = cloudCodeHosts[0]!;
+const primary = cloudCodeHosts[0]!;
+const daily = "https://daily-cloudcode-pa.googleapis.com";
 
 async function rejection(promise: Promise<unknown>): Promise<unknown> {
   try {
@@ -114,7 +116,7 @@ describe("Antigravity connector", () => {
   test("identity uses Google userinfo and the plan from loadCodeAssist", async () => {
     const http = fakeFetch({
       [userInfoUrl]: () => json({ id: "1234567890", email: "owner@example.com" }),
-      [`${daily}${loadCodeAssistPath}`]: () =>
+      [`${primary}${loadCodeAssistPath}`]: () =>
         json({
           cloudaicompanionProject: "proj",
           currentTier: { name: "free-tier" },
@@ -132,8 +134,8 @@ describe("Antigravity connector", () => {
 
   test("collect converts remaining fractions to used percent, keeps unknown buckets, omits unreported ones", async () => {
     const http = fakeFetch({
-      [`${daily}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
-      [`${daily}${quotaSummaryPath}`]: () => json(quotaFixture),
+      [`${primary}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
+      [`${primary}${quotaSummaryPath}`]: () => json(quotaFixture),
     });
     const connector = createAntigravityConnector({
       fetch: http.fetch,
@@ -152,18 +154,50 @@ describe("Antigravity connector", () => {
     expect(Object.keys(byKey)).not.toContain("quota.3p-weekly");
     expect(result.metrics.every((m) => m.availability === "available")).toBe(true);
     const headers = z.record(z.string(), z.string()).parse(http.calls[0]?.init?.headers);
-    expect(headers["user-agent"]).toBe("antigravity");
+    // The quota summary omits the Gemini group unless the client names itself antigravity/cli/<version>.
+    expect(headers["user-agent"]).toMatch(/^antigravity\/cli\/\d+\.\d+\.\d+$/);
     expect(http.calls[0]?.init?.method).toBe("POST");
     // loadCodeAssist carries the client metadata; the quota summary carries the project it returned.
     expect(http.calls[0]?.init?.body).toBe(JSON.stringify(loadCodeAssistBody));
-    expect(http.calls[1]?.url).toBe(`${daily}${quotaSummaryPath}`);
+    expect(http.calls[1]?.url).toBe(`${primary}${quotaSummaryPath}`);
     expect(http.calls[1]?.init?.body).toBe(JSON.stringify({ project: "proj" }));
+  });
+
+  test("a Google AI Pro summary yields all four windows from the daily host without the fallback", async () => {
+    const http = fakeFetch({
+      [`${primary}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
+      [`${primary}${quotaSummaryPath}`]: () => json(quotaProFixture),
+    });
+    const connector = createAntigravityConnector({ fetch: http.fetch, now: () => 1 });
+    const result = await connector.collect(credential, identity);
+    // The official CLI reads the daily host; the standard host reported a used account as untouched.
+    expect(primary).toBe(daily);
+    const byKey = Object.fromEntries(result.metrics.map((m) => [m.providerMetricKey, m]));
+    expect(Object.keys(byKey).toSorted()).toEqual([
+      "quota.3p-5h",
+      "quota.3p-weekly",
+      "quota.gemini-5h",
+      "quota.gemini-weekly",
+    ]);
+    expect(byKey["quota.gemini-weekly"]).toMatchObject({
+      valueText: "5.00",
+      scope: "window:604800s",
+      resetsAt: Date.parse("2026-11-08T04:00:00Z"),
+    });
+    expect(byKey["quota.gemini-5h"]).toMatchObject({ valueText: "20.00", scope: "window:18000s" });
+    // An untouched window has no reset time yet; it stays a reading, not unknown.
+    expect(byKey["quota.3p-5h"]).toMatchObject({ valueText: "0.00", resetsAt: null });
+    expect(result.failures).toEqual([]);
+    expect(http.calls.map((c) => c.url)).toEqual([
+      `${primary}${loadCodeAssistPath}`,
+      `${primary}${quotaSummaryPath}`,
+    ]);
   });
 
   test("collect falls back to fetchAvailableModels when gemini-5h is missing from quotaSummary (picks worst model)", async () => {
     const http = fakeFetch({
-      [`${daily}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
-      [`${daily}${quotaSummaryPath}`]: () =>
+      [`${primary}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
+      [`${primary}${quotaSummaryPath}`]: () =>
         json({
           groups: [
             {
@@ -183,7 +217,7 @@ describe("Antigravity connector", () => {
             },
           ],
         }),
-      [`${daily}${fetchAvailableModelsPath}`]: () => json(modelsFixture),
+      [`${primary}${fetchAvailableModelsPath}`]: () => json(modelsFixture),
     });
     const connector = createAntigravityConnector({
       fetch: http.fetch,
@@ -200,17 +234,17 @@ describe("Antigravity connector", () => {
     expect(byKey["quota.3p-5h"]).toMatchObject({ valueText: "5.00" });
     expect(byKey["quota.3p-weekly"]).toMatchObject({ valueText: "0.00" });
     expect(result.failures).toEqual([]);
-    expect(http.calls[2]?.url).toBe(`${daily}${fetchAvailableModelsPath}`);
+    expect(http.calls[2]?.url).toBe(`${primary}${fetchAvailableModelsPath}`);
     expect(http.calls[2]?.init?.body).toBe(JSON.stringify({ project: "proj" }));
   });
 
   test("collect picks worst Gemini model regardless of order and breaks ties by model name", async () => {
     // Reverse order: lower remaining fraction listed first
     const reverseHttp = fakeFetch({
-      [`${daily}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
-      [`${daily}${quotaSummaryPath}`]: () =>
+      [`${primary}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
+      [`${primary}${quotaSummaryPath}`]: () =>
         json({ groups: [{ buckets: [{ bucketId: "3p-5h", remainingFraction: 1 }] }] }),
-      [`${daily}${fetchAvailableModelsPath}`]: () =>
+      [`${primary}${fetchAvailableModelsPath}`]: () =>
         json({
           models: {
             "gemini-a-worst": {
@@ -232,10 +266,10 @@ describe("Antigravity connector", () => {
 
     // Tie: identical remainingFraction; breaks tie by alphabetic model key
     const tieHttp = fakeFetch({
-      [`${daily}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
-      [`${daily}${quotaSummaryPath}`]: () =>
+      [`${primary}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
+      [`${primary}${quotaSummaryPath}`]: () =>
         json({ groups: [{ buckets: [{ bucketId: "3p-5h", remainingFraction: 1 }] }] }),
-      [`${daily}${fetchAvailableModelsPath}`]: () =>
+      [`${primary}${fetchAvailableModelsPath}`]: () =>
         json({
           models: {
             "gemini-z": {
@@ -264,9 +298,9 @@ describe("Antigravity connector", () => {
     // 401: authentication_required
     const authFail = createAntigravityConnector({
       fetch: fakeFetch({
-        [`${daily}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
-        [`${daily}${quotaSummaryPath}`]: () => json(baseSummary),
-        [`${daily}${fetchAvailableModelsPath}`]: () => json({}, 401),
+        [`${primary}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
+        [`${primary}${quotaSummaryPath}`]: () => json(baseSummary),
+        [`${primary}${fetchAvailableModelsPath}`]: () => json({}, 401),
       }).fetch,
     });
     const resAuth = await authFail.collect(credential, identity);
@@ -277,9 +311,9 @@ describe("Antigravity connector", () => {
     // 429: rate_limited with Retry-After
     const rateFail = createAntigravityConnector({
       fetch: fakeFetch({
-        [`${daily}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
-        [`${daily}${quotaSummaryPath}`]: () => json(baseSummary),
-        [`${daily}${fetchAvailableModelsPath}`]: limited,
+        [`${primary}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
+        [`${primary}${quotaSummaryPath}`]: () => json(baseSummary),
+        [`${primary}${fetchAvailableModelsPath}`]: limited,
       }).fetch,
     });
     const resRate = await rateFail.collect(credential, identity);
@@ -290,9 +324,9 @@ describe("Antigravity connector", () => {
     // 500 on all hosts: provider_unavailable
     const serverFail = createAntigravityConnector({
       fetch: fakeFetch({
-        [`${daily}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
-        [`${daily}${quotaSummaryPath}`]: () => json(baseSummary),
-        [`${daily}${fetchAvailableModelsPath}`]: () => json({}, 500),
+        [`${primary}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
+        [`${primary}${quotaSummaryPath}`]: () => json(baseSummary),
+        [`${primary}${fetchAvailableModelsPath}`]: () => json({}, 500),
         [`${cloudCodeHosts[1]}${fetchAvailableModelsPath}`]: () => json({}, 500),
       }).fetch,
     });
@@ -303,9 +337,10 @@ describe("Antigravity connector", () => {
     // Malformed JSON / invalid shape: invalid_response
     const malformedFail = createAntigravityConnector({
       fetch: fakeFetch({
-        [`${daily}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
-        [`${daily}${quotaSummaryPath}`]: () => json(baseSummary),
-        [`${daily}${fetchAvailableModelsPath}`]: () => json({ models: "not-an-object-of-models" }),
+        [`${primary}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
+        [`${primary}${quotaSummaryPath}`]: () => json(baseSummary),
+        [`${primary}${fetchAvailableModelsPath}`]: () =>
+          json({ models: "not-an-object-of-models" }),
       }).fetch,
     });
     const resMalformed = await malformedFail.collect(credential, identity);
@@ -315,9 +350,9 @@ describe("Antigravity connector", () => {
     // Out-of-range remainingFraction (> 1 or < 0): invalid_response
     const outOfRangeFail = createAntigravityConnector({
       fetch: fakeFetch({
-        [`${daily}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
-        [`${daily}${quotaSummaryPath}`]: () => json(baseSummary),
-        [`${daily}${fetchAvailableModelsPath}`]: () =>
+        [`${primary}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
+        [`${primary}${quotaSummaryPath}`]: () => json(baseSummary),
+        [`${primary}${fetchAvailableModelsPath}`]: () =>
           json({ models: { "gemini-pro": { quotaInfo: { remainingFraction: 1.5 } } } }),
       }).fetch,
     });
@@ -328,8 +363,8 @@ describe("Antigravity connector", () => {
 
   test("free-tier summary with only weekly buckets does not call fetchAvailableModels", async () => {
     const http = fakeFetch({
-      [`${daily}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
-      [`${daily}${quotaSummaryPath}`]: () =>
+      [`${primary}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
+      [`${primary}${quotaSummaryPath}`]: () =>
         json({
           groups: [
             {
@@ -345,16 +380,16 @@ describe("Antigravity connector", () => {
     const result = await connector.collect(credential, identity);
     expect(result.failures).toEqual([]);
     expect(http.calls.map((c) => c.url)).toEqual([
-      `${daily}${loadCodeAssistPath}`,
-      `${daily}${quotaSummaryPath}`,
+      `${primary}${loadCodeAssistPath}`,
+      `${primary}${quotaSummaryPath}`,
     ]);
   });
 
   test("an out-of-range summary bucket is unknown and the other buckets stay", async () => {
     const result = await createAntigravityConnector({
       fetch: fakeFetch({
-        [`${daily}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
-        [`${daily}${quotaSummaryPath}`]: () =>
+        [`${primary}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
+        [`${primary}${quotaSummaryPath}`]: () =>
           json({
             groups: [
               {
@@ -366,7 +401,7 @@ describe("Antigravity connector", () => {
               },
             ],
           }),
-        [`${daily}${fetchAvailableModelsPath}`]: () => json(modelsFixture),
+        [`${primary}${fetchAvailableModelsPath}`]: () => json(modelsFixture),
       }).fetch,
     }).collect(credential, identity);
     const byKey = Object.fromEntries(result.metrics.map((m) => [m.providerMetricKey, m]));
@@ -379,14 +414,14 @@ describe("Antigravity connector", () => {
   test("a summary gemini-5h bucket without a fraction is replaced by the fallback reading", async () => {
     const result = await createAntigravityConnector({
       fetch: fakeFetch({
-        [`${daily}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
-        [`${daily}${quotaSummaryPath}`]: () =>
+        [`${primary}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
+        [`${primary}${quotaSummaryPath}`]: () =>
           json({
             groups: [
               { buckets: [{ bucketId: "3p-5h", remainingFraction: 1 }, { bucketId: "gemini-5h" }] },
             ],
           }),
-        [`${daily}${fetchAvailableModelsPath}`]: () => json(modelsFixture),
+        [`${primary}${fetchAvailableModelsPath}`]: () => json(modelsFixture),
       }).fetch,
     }).collect(credential, identity);
     const gemini = result.metrics.filter((m) => m.providerMetricKey === "quota.gemini-5h");
@@ -397,10 +432,10 @@ describe("Antigravity connector", () => {
   test("an out-of-range fraction on a non-Gemini model does not block the Gemini window", async () => {
     const result = await createAntigravityConnector({
       fetch: fakeFetch({
-        [`${daily}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
-        [`${daily}${quotaSummaryPath}`]: () =>
+        [`${primary}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
+        [`${primary}${quotaSummaryPath}`]: () =>
           json({ groups: [{ buckets: [{ bucketId: "3p-5h", remainingFraction: 1 }] }] }),
-        [`${daily}${fetchAvailableModelsPath}`]: () =>
+        [`${primary}${fetchAvailableModelsPath}`]: () =>
           json({
             models: {
               "claude-model": { quotaInfo: { remainingFraction: 1.5 } },
@@ -418,15 +453,15 @@ describe("Antigravity connector", () => {
   test("a quota summary 403 is permission_denied, as is an account without a project", async () => {
     const forbidden = createAntigravityConnector({
       fetch: fakeFetch({
-        [`${daily}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: { id: "p2" } }),
-        [`${daily}${quotaSummaryPath}`]: () => json({ error: { code: 403 } }, 403),
+        [`${primary}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: { id: "p2" } }),
+        [`${primary}${quotaSummaryPath}`]: () => json({ error: { code: 403 } }, 403),
       }).fetch,
     });
     expect(await rejection(forbidden.collect(credential, identity))).toMatchObject({
       category: "permission_denied",
     });
     const projectless = createAntigravityConnector({
-      fetch: fakeFetch({ [`${daily}${loadCodeAssistPath}`]: () => json({ currentTier: {} }) })
+      fetch: fakeFetch({ [`${primary}${loadCodeAssistPath}`]: () => json({ currentTier: {} }) })
         .fetch,
     });
     expect(await rejection(projectless.collect(credential, identity))).toMatchObject({
@@ -436,19 +471,19 @@ describe("Antigravity connector", () => {
 
   test("falls back to the second host on a 5xx, and 401 is definitive", async () => {
     const first = fakeFetch({
-      [`${daily}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
-      [`${daily}${quotaSummaryPath}`]: () => json({}, 503),
+      [`${primary}${loadCodeAssistPath}`]: () => json({ cloudaicompanionProject: "proj" }),
+      [`${primary}${quotaSummaryPath}`]: () => json({}, 503),
       [`${cloudCodeHosts[1]}${quotaSummaryPath}`]: () => json(quotaFixture),
     });
     const connector = createAntigravityConnector({ fetch: first.fetch });
     expect((await connector.collect(credential, identity)).metrics.length).toBeGreaterThan(0);
     expect(first.calls.map((c) => c.url)).toEqual([
-      `${daily}${loadCodeAssistPath}`,
-      `${daily}${quotaSummaryPath}`,
+      `${primary}${loadCodeAssistPath}`,
+      `${primary}${quotaSummaryPath}`,
       `${cloudCodeHosts[1]}${quotaSummaryPath}`,
     ]);
     const unauthorized = createAntigravityConnector({
-      fetch: fakeFetch({ [daily]: () => json({}, 401) }).fetch,
+      fetch: fakeFetch({ [primary]: () => json({}, 401) }).fetch,
     });
     expect(await rejection(unauthorized.collect(credential, identity))).toMatchObject({
       category: "authentication_required",
@@ -482,7 +517,7 @@ describe("Antigravity connector", () => {
 
   test("rate-limited refresh and quota calls honour Retry-After", async () => {
     const connector = createAntigravityConnector({
-      fetch: fakeFetch({ [tokenUrl]: limited, [daily]: limited }).fetch,
+      fetch: fakeFetch({ [tokenUrl]: limited, [primary]: limited }).fetch,
     });
     expect(await connector.refresh(credential)).toMatchObject({
       status: "transient",

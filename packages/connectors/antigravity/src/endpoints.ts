@@ -22,7 +22,10 @@ export const authUrl = "https://accounts.google.com/o/oauth2/v2/auth";
 export const tokenUrl = "https://oauth2.googleapis.com/token";
 export const userInfoUrl = "https://www.googleapis.com/oauth2/v2/userinfo?alt=json";
 
-/** Cloud Code hosts, tried in order; OpenUsage does the same. */
+/**
+ * Cloud Code hosts, tried in order; the official CLI uses the daily host. On 2026-11-25 the standard host
+ * answered a used account with every bucket full and each reset at "now plus the window", so it is only a fallback.
+ */
 export const cloudCodeHosts = [
   "https://daily-cloudcode-pa.googleapis.com",
   "https://cloudcode-pa.googleapis.com",
@@ -39,12 +42,20 @@ export const loadCodeAssistBody = {
   metadata: { ideType: "ANTIGRAVITY", platform: "PLATFORM_UNSPECIFIED", pluginType: "GEMINI" },
 } as const;
 
+/**
+ * The official CLI names itself `antigravity/cli/<version> (…)`. Validated 2026-11-25 on a Google AI Pro
+ * account: `retrieveUserQuotaSummary` returns the Gemini group only for `antigravity/cli/1.2.0` or later;
+ * a bare `antigravity`, `antigravity/<version>` or `antigravity/cli/1.1.0` gets the Claude and GPT group alone.
+ * 1.5.17 is the CLI version observed that day.
+ */
+const userAgent = "antigravity/cli/1.5.17";
+
 export function cloudCodeHeaders(accessToken: string): Record<string, string> {
   return {
     authorization: `Bearer ${accessToken}`,
     accept: "application/json",
     "content-type": "application/json",
-    "user-agent": "antigravity",
+    "user-agent": userAgent,
   };
 }
 

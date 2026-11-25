@@ -1,0 +1,45 @@
+{
+  "groups": [
+    {
+      "buckets": [
+        {
+          "bucketId": "gemini-weekly",
+          "displayName": "Weekly Limit Remaining",
+          "window": "weekly",
+          "resetTime": "2026-11-08T04:00:00Z",
+          "description": "You have used some of your weekly limit.",
+          "remainingFraction": 0.95
+        },
+        {
+          "bucketId": "gemini-5h",
+          "displayName": "Five Hour Limit Remaining",
+          "window": "5h",
+          "resetTime": "2026-11-01T09:00:00Z",
+          "description": "You have used some of your 5-hour limit.",
+          "remainingFraction": 0.8
+        }
+      ],
+      "displayName": "Gemini Models",
+      "description": "Models within this group: Synthetic Gemini A, Synthetic Gemini B"
+    },
+    {
+      "buckets": [
+        {
+          "bucketId": "3p-weekly",
+          "displayName": "Weekly Limit Remaining",
+          "window": "weekly",
+          "remainingFraction": 1
+        },
+        {
+          "bucketId": "3p-5h",
+          "displayName": "Five Hour Limit Remaining",
+          "window": "5h",
+          "remainingFraction": 1
+        }
+      ],
+      "displayName": "Claude and GPT models",
+      "description": "Models within this group: Synthetic Claude, Synthetic GPT"
+    }
+  ],
+  "description": "Within each group, models share a weekly limit and a 5-hour limit."
+}
