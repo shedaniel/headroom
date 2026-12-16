@@ -309,49 +309,64 @@ function pastWindows(
   const fragments: PastWindow[] = [];
   earlier.forEach((span, index) => {
     const next = earlier[index + 1]?.start ?? window.start;
-    let end = Math.min(span.end, next);
-    let early = end < span.end - hour;
-    const event = entry.events.find(
-      (item) =>
-        item.detail.kind === "early_reset" &&
-        item.metricKey === window.key &&
-        item.occurredAt > span.start &&
-        item.occurredAt < span.end - hour / 2,
-    );
-    if (event !== undefined && event.occurredAt < end) {
-      end = event.occurredAt;
-      early = true;
-    }
-    let inside = series.points.filter(([at]) => at >= span.start && at < end);
-    const hitIndex = inside.findIndex(([, used]) => used >= 100);
-    if (hitIndex >= 0) {
-      // A drop from 100 % before the reset is an early reset, whether or not an event says so.
-      // `inside` holds only points from this window's start up to, not including, its end.
-      const drop = inside.findIndex(([, used], i) => i > hitIndex && used < 100);
-      if (drop >= 0) {
-        end = inside[drop]?.[0] ?? end;
-        inside = inside.slice(0, drop);
+    const spanLimit = Math.min(span.end, next);
+    let curStart = span.start;
+    let continuation = false;
+    while (curStart < spanLimit) {
+      let end = spanLimit;
+      let early = end < span.end - hour;
+      let splitEarly = false;
+      const event = entry.events.find(
+        (item) =>
+          item.detail.kind === "early_reset" &&
+          item.metricKey === window.key &&
+          item.occurredAt > curStart &&
+          item.occurredAt < spanLimit - hour / 2,
+      );
+      if (event !== undefined && event.occurredAt < end) {
+        end = event.occurredAt;
         early = true;
+        splitEarly = true;
       }
+      let inside = series.points.filter(([at]) => at >= curStart && at < end);
+      const hitIndex = inside.findIndex(([, used]) => used >= 100);
+      if (hitIndex >= 0) {
+        // A drop from 100 % before the reset is an early reset, whether or not an event says so.
+        // `inside` holds only points from this window's start up to, not including, its end.
+        const drop = inside.findIndex(([, used], i) => i > hitIndex && used < 100);
+        if (drop >= 0) {
+          end = inside[drop]?.[0] ?? end;
+          inside = inside.slice(0, drop);
+          early = true;
+          splitEarly = true;
+        }
+      }
+      if (inside.length > 0) {
+        const hit = inside.find(([, used]) => used >= 100);
+        const peak = Math.max(...inside.map(([, used]) => used));
+        const record: PastWindow = {
+          key: `${window.key}:${curStart}`,
+          start: curStart,
+          end,
+          peak: round1(peak),
+          hoursAtLimit: hit === undefined ? 0 : round1((end - hit[0]) / hour),
+          limitHitAt: hit?.[0] ?? null,
+          ended: early ? "reset_early" : "on_schedule",
+          curve: withGaps(inside.map(([at, used]) => ({ at, used }))),
+        };
+        const previous = earlier[index - 1];
+        const clipped = curStart < firstReading - 2 * hour;
+        const restarted =
+          continuation ||
+          (previous !== undefined &&
+            curStart < previous.end - hour &&
+            end - curStart < 0.9 * length);
+        (clipped || restarted ? fragments : complete).push(record);
+      }
+      if (!coalesce || !splitEarly || end <= curStart) break;
+      curStart = end;
+      continuation = true;
     }
-    if (inside.length === 0) return;
-    const hit = inside.find(([, used]) => used >= 100);
-    const peak = Math.max(...inside.map(([, used]) => used));
-    const record: PastWindow = {
-      key: `${window.key}:${span.start}`,
-      start: span.start,
-      end,
-      peak: round1(peak),
-      hoursAtLimit: hit === undefined ? 0 : round1((end - hit[0]) / hour),
-      limitHitAt: hit?.[0] ?? null,
-      ended: early ? "reset_early" : "on_schedule",
-      curve: withGaps(inside.map(([at, used]) => ({ at, used }))),
-    };
-    const previous = earlier[index - 1];
-    const clipped = span.start < firstReading - 2 * hour;
-    const restarted =
-      previous !== undefined && span.start < previous.end - hour && end - span.start < 0.9 * length;
-    (clipped || restarted ? fragments : complete).push(record);
   });
   return { complete, fragments };
 }

@@ -336,4 +336,51 @@ describe("past cycles from history", () => {
       },
     ]);
   });
+
+  test("keeps post-early-reset continuation inside the same scheduled window without leaving a gap", () => {
+    const currentStart = now - 3 * day;
+    const prevStart = currentStart - 7 * day;
+    const resetAt = prevStart + 4 * day;
+    const history = {
+      id: claude.id,
+      coverage: { firstAt: prevStart, lastAt: now, readings: 4 },
+      series: [
+        {
+          providerMetricKey: "limits.Fable",
+          scope: "window:604800s",
+          points: [
+            [prevStart + 2 * day, 100],
+            [resetAt, 5],
+            [resetAt + 2 * day, 72],
+            [currentStart + hour, 99],
+          ] as [number, number][],
+          windows: [
+            { start: prevStart, end: currentStart },
+            { start: currentStart, end: now + 4 * day },
+          ],
+        },
+      ],
+      failures: [],
+      events: [],
+    };
+    const weekly = laneOf(claude, "weekly", now, history);
+    expect(weekly?.past).toEqual([
+      {
+        index: 0,
+        start: prevStart,
+        end: resetAt,
+        peak: 100,
+        limitHitAt: prevStart + 2 * day,
+        ended: "reset_early",
+      },
+      {
+        index: 1,
+        start: resetAt,
+        end: currentStart,
+        peak: 72,
+        limitHitAt: null,
+        ended: "on_schedule",
+      },
+    ]);
+  });
 });
