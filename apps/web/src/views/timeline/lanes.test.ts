@@ -287,4 +287,53 @@ describe("past cycles from history", () => {
       },
     ]);
   });
+
+  test("collapses rolling idle resets_at drift into one clean cycle without slivers", () => {
+    const currentStart = now - 3 * day;
+    const settledEnd = currentStart - 2 * hour;
+    const settledStart = settledEnd - 7 * day;
+    const slidingWindows = Array.from({ length: 30 }, (_, i) => ({
+      start: null,
+      end: settledEnd - (29 - i) * hour,
+    }));
+    const idleBeforeCurrent = [
+      { start: null, end: currentStart + 7 * day - 2 * hour },
+      { start: null, end: currentStart + 7 * day - hour },
+      { start: null, end: now + 4 * day },
+    ];
+    const points: [number, number][] = [
+      ...Array.from({ length: 29 }, (_, i): [number, number] => [
+        settledStart - (29 - i) * hour,
+        0,
+      ]),
+      [settledStart + hour, 16],
+      [settledEnd + hour, 0],
+      [currentStart + hour, 80],
+    ];
+    const history = {
+      id: claude.id,
+      coverage: { firstAt: settledStart - 30 * hour, lastAt: now, readings: points.length },
+      series: [
+        {
+          providerMetricKey: "limits.Fable",
+          scope: "window:604800s",
+          points,
+          windows: [...slidingWindows, ...idleBeforeCurrent],
+        },
+      ],
+      failures: [],
+      events: [],
+    };
+    const weekly = laneOf(claude, "weekly", now, history);
+    expect(weekly?.past).toEqual([
+      {
+        index: 0,
+        start: settledStart,
+        end: settledEnd,
+        peak: 16,
+        limitHitAt: null,
+        ended: "on_schedule",
+      },
+    ]);
+  });
 });

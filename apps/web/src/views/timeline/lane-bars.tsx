@@ -80,6 +80,8 @@ export function LaneBars(props: {
     const box = placeSpan(axis, cycle.start, cycle.end);
     if (box === null) continue;
     const shown = displayMeter(cycle.peak, view, low, 0);
+    const label =
+      box.width < 10 && shown.value !== null ? `${shown.value}%` : usedText(cycle.peak, context);
     nodes.push(
       <WindowBar
         key={`past:${cycle.index}`}
@@ -87,7 +89,7 @@ export function LaneBars(props: {
         tips={tips}
         variant="prev"
         box={box}
-        text={usedText(cycle.peak, context)}
+        text={label}
         tone={shown.tone}
         strip={shown.fill}
       />,

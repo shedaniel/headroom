@@ -163,6 +163,81 @@ function inferredStart(
   return previousEnd > candidate && dropsAt(points, previousEnd) ? previousEnd : candidate;
 }
 
+function hasResetBetween(
+  points: HistorySeries["points"],
+  events: HistoryConnection["events"],
+  metricKey: string,
+  from: number,
+  to: number,
+): boolean {
+  if (
+    events.some(
+      (item) =>
+        item.detail.kind === "early_reset" &&
+        item.metricKey === metricKey &&
+        item.occurredAt > from &&
+        item.occurredAt <= to + hour / 2,
+    )
+  ) {
+    return true;
+  }
+  const before = points.filter(([at]) => at >= from && at < to);
+  if (before.length === 0) return false;
+  const peakBefore = Math.max(...before.map(([, used]) => used));
+  if (peakBefore < 5) return false;
+  const after = points.find(([at]) => at >= to && at < to + 2 * hour)?.[1];
+  return after !== undefined && peakBefore - after >= 5;
+}
+
+/**
+ * Collapse overlapping windows caused by a provider sliding `resets_at` forward while an account
+ * sits idle (or jittering slightly mid-window). Two overlapping spans stay separate only when an
+ * early-reset event or a real usage drop occurred between their starts.
+ */
+function coalesceSliding(
+  spans: readonly { readonly start: number; readonly end: number }[],
+  points: HistorySeries["points"],
+  events: HistoryConnection["events"],
+  metricKey: string,
+  currentStart: number,
+): { start: number; end: number }[] {
+  const merged: { start: number; end: number }[] = [];
+  for (const span of spans) {
+    const prev = merged[merged.length - 1];
+    if (
+      prev !== undefined &&
+      span.start < prev.end - hour &&
+      !hasResetBetween(points, events, metricKey, prev.start, span.start)
+    ) {
+      const prevActive = points.some(
+        ([at, used]) => at >= prev.start && at < span.start && used > 0,
+      );
+      prev.start = prevActive ? prev.start : span.start;
+      prev.end = Math.max(prev.end, span.end);
+    } else {
+      merged.push({ start: span.start, end: span.end });
+    }
+  }
+  // Drop a trailing sliding-idle entry that actually belongs to the current window.
+  while (merged.length > 0) {
+    const last = merged[merged.length - 1]!;
+    if (
+      last.end > currentStart + hour &&
+      !hasResetBetween(points, events, metricKey, last.start, currentStart)
+    ) {
+      const activeBeforeCurrent = points.some(
+        ([at, used]) => at >= last.start && at < currentStart && used > 0,
+      );
+      if (!activeBeforeCurrent || currentStart - last.start < hour) {
+        merged.pop();
+        continue;
+      }
+    }
+    break;
+  }
+  return merged;
+}
+
 /**
  * All closed windows of one limit from stored history, oldest first (both complete windows and
  * clipped/restarted fragments). Works for active, ended, and idle (`notStarted`) windows so the
@@ -194,6 +269,7 @@ export function pastWindowsOf(
     },
     series,
     entry,
+    true,
   );
   return [...complete, ...fragments].toSorted((a, b) => a.start - b.start);
 }
@@ -206,11 +282,12 @@ function pastWindows(
   window: Pick<MeterWindow, "key" | "kind"> & { readonly start: number; readonly end: number },
   series: HistorySeries,
   entry: HistoryConnection,
+  coalesce = false,
 ): { complete: PastWindow[]; fragments: PastWindow[] } {
   const length = window.end - window.start;
   const firstReading = series.points[0]?.[0] ?? Number.POSITIVE_INFINITY;
   const ordered = series.windows.toSorted((a, b) => a.end - b.end);
-  const earlier = ordered
+  const rawEarlier = ordered
     .map((entryWindow, index) => ({
       start:
         entryWindow.start ??
@@ -225,6 +302,9 @@ function pastWindows(
     }))
     .filter((entryWindow) => entryWindow.start < window.start - minute)
     .toSorted((a, b) => a.start - b.start);
+  const earlier = coalesce
+    ? coalesceSliding(rawEarlier, series.points, entry.events, window.key, window.start)
+    : rawEarlier;
   const complete: PastWindow[] = [];
   const fragments: PastWindow[] = [];
   earlier.forEach((span, index) => {
