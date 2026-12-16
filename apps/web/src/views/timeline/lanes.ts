@@ -7,7 +7,9 @@ import {
   type MeterWindow,
   type WindowKind,
 } from "@headroom/view-model/accounts";
+import { pastWindowsOf } from "@headroom/view-model/analytics";
 import { earlyResetsOf, type EarlyReset } from "@headroom/view-model/early-resets";
+import type { History, HistoryConnection } from "@headroom/view-model/history";
 import { accountName, groupByProvider } from "@headroom/view-model/labels";
 import { presentPanel } from "@headroom/view-model/present";
 import { captionOf, toneOf, type Caption, type Tone } from "@headroom/view-model/tone";
@@ -47,6 +49,16 @@ export interface EarlyMark {
   readonly short: string;
 }
 
+/** A closed cycle observed in stored history, oldest first on a lane. */
+export interface PastCycle {
+  readonly index: number;
+  readonly start: number;
+  readonly end: number;
+  readonly peak: number;
+  readonly limitHitAt: number | null;
+  readonly ended: "on_schedule" | "reset_early";
+}
+
 type Spanned = MeterWindow & { start: number; end: number; seconds: number };
 
 export interface Lane {
@@ -63,6 +75,8 @@ export interface Lane {
   readonly start: number;
   readonly end: number;
   readonly lengthMs: number;
+  /** Closed cycles observed in stored history for `drawn`, oldest first. */
+  readonly past: readonly PastCycle[];
   readonly banks: readonly Bank[];
   /** Early resets of this lane's limits, newest first. */
   readonly early: readonly EarlyMark[];
@@ -117,11 +131,27 @@ function earlyOf(
   return marks;
 }
 
+function pastOf(
+  window: MeterWindow,
+  history: HistoryConnection | undefined,
+  now: number,
+): PastCycle[] {
+  return pastWindowsOf(window, history, now).map((entry, index) => ({
+    index,
+    start: entry.start,
+    end: entry.end,
+    peak: entry.peak,
+    limitHitAt: entry.limitHitAt,
+    ended: entry.ended,
+  }));
+}
+
 /** The lane an account draws for a window kind, or null when it has no window of that kind to draw. */
 export function laneOf(
   connection: OverviewConnection,
   kind: TimelineKind,
   now: number,
+  history?: HistoryConnection,
 ): Lane | null {
   const meters = meterWindows(connection).filter(
     (window) => window.kind === kind && !window.unlimited,
@@ -148,6 +178,7 @@ export function laneOf(
       start: drawn.start,
       end: drawn.end,
       lengthMs: drawn.seconds * 1000,
+      past: pastOf(drawn, history, now),
     };
   }
   const idle = meters.find((window) => window.notStarted && window.seconds !== null);
@@ -161,6 +192,7 @@ export function laneOf(
     start: now,
     end: now + lengthMs,
     lengthMs,
+    past: pastOf(idle, history, now),
   };
 }
 
@@ -175,11 +207,15 @@ export function laneGroups(
   providerOrder: readonly Provider[],
   kind: TimelineKind,
   now: number,
+  history?: History | null,
 ): LaneGroup[] {
+  const byId = new Map((history?.connections ?? []).map((entry) => [entry.id, entry]));
   return groupByProvider(connections, providerOrder)
     .map(({ provider, connections: members }) => ({
       provider,
-      lanes: members.flatMap((connection) => laneOf(connection, kind, now) ?? []),
+      lanes: members.flatMap(
+        (connection) => laneOf(connection, kind, now, byId.get(connection.id)) ?? [],
+      ),
     }))
     .filter((group) => group.lanes.length > 0);
 }

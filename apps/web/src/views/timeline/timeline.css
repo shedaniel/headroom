@@ -415,6 +415,11 @@
   color: var(--text-muted);
   font-weight: 400;
 }
+.tl-win.tl-prev[data-tone] {
+  background: color-mix(in oklab, var(--t, var(--text-muted)) 5%, var(--track));
+  border-color: color-mix(in oklab, var(--t, var(--text-muted)) 30%, var(--border));
+  color: var(--text-secondary);
+}
 .tl-win.tl-next,
 .tl-win.tl-idle {
   background: transparent;
@@ -432,6 +437,9 @@
   }
   .tl-win.tl-cur:hover {
     border-color: var(--t, var(--text-muted));
+  }
+  .tl-win.tl-prev[data-tone]:hover {
+    border-color: color-mix(in oklab, var(--t, var(--text-muted)) 60%, var(--border));
   }
   .tl-win.tl-next:hover,
   .tl-win.tl-idle:hover {

@@ -216,3 +216,75 @@ describe("sharedNames", () => {
     expect([...shared].toSorted()).toEqual(["a", "b"]);
   });
 });
+
+describe("past cycles from history", () => {
+  test("populates closed cycles with observed peak usage, including idle sessions", () => {
+    const prevEnd = now - 3 * day;
+    const prevStart = prevEnd - 7 * day;
+    const history = {
+      id: claude.id,
+      coverage: { firstAt: prevStart, lastAt: now, readings: 3 },
+      series: [
+        {
+          providerMetricKey: "limits.Fable",
+          scope: "window:604800s",
+          points: [
+            [prevStart + hour, 24],
+            [prevStart + 2 * day, 84],
+            [prevEnd + hour, 10],
+          ] as [number, number][],
+          windows: [
+            { start: prevStart, end: prevEnd },
+            { start: prevEnd, end: now + 4 * day },
+          ],
+        },
+        {
+          providerMetricKey: "five_hour",
+          scope: "window:18000s",
+          points: [
+            [now - 10 * hour, 42],
+            [now - 8 * hour, 100],
+          ] as [number, number][],
+          windows: [{ start: now - 11 * hour, end: now - 6 * hour }],
+        },
+      ],
+      failures: [],
+      events: [],
+    };
+    const weekly = laneOf(claude, "weekly", now, history);
+    expect(weekly?.past).toEqual([
+      {
+        index: 0,
+        start: prevStart,
+        end: prevEnd,
+        peak: 84,
+        limitHitAt: null,
+        ended: "on_schedule",
+      },
+    ]);
+
+    const idleAccount = connection("claude", {
+      id: claude.id,
+      metrics: [
+        percent("five_hour", 0, {
+          scope: "window:18000s",
+          resetsAt: null,
+          windowStart: null,
+          windowEnd: null,
+        }),
+      ],
+    });
+    const session = laneOf(idleAccount, "session", now, history);
+    expect(session?.phase).toBe("idle");
+    expect(session?.past).toEqual([
+      {
+        index: 0,
+        start: now - 11 * hour,
+        end: now - 6 * hour,
+        peak: 100,
+        limitHitAt: now - 8 * hour,
+        ended: "on_schedule",
+      },
+    ]);
+  });
+});

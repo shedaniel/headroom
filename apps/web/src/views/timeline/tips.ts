@@ -5,7 +5,7 @@ import { resetVerb } from "../../lib/reset-caption.tsx";
 import { age, countdown, exactFull, type Clock } from "@headroom/view-model/time";
 import { displayMeter, toneOf, type LimitsView } from "@headroom/view-model/tone";
 import type { PopoverContent } from "../../ui/hover-popover.tsx";
-import { timelineKinds, type Bank, type EarlyMark, type Lane } from "./lanes.ts";
+import { timelineKinds, type Bank, type EarlyMark, type Lane, type PastCycle } from "./lanes.ts";
 
 /** The popover wording for every bar and tick of the Timeline. Pure, so the words can be tested. */
 
@@ -28,6 +28,10 @@ export function bankTipId(lane: Lane, bank: Bank): string {
 
 export function earlyTipId(lane: Lane, mark: EarlyMark): string {
   return `${lane.id}:early:${mark.index}`;
+}
+
+export function pastTipId(lane: Lane, cycle: PastCycle): string {
+  return `${lane.id}:past:${cycle.index}`;
 }
 
 /** "91% Used" or "36% Left"; "Not reported" when the provider gave no figure. */
@@ -155,12 +159,32 @@ export function tipLabel(tip: PopoverContent): string {
     .join(". ");
 }
 
+function pastTip(lane: Lane, cycle: PastCycle, context: TipContext): PopoverContent {
+  const { now, clock } = context;
+  const title = `${laneName(lane.connection)} · ${kindLabel(lane.kind)}`;
+  return {
+    title,
+    when:
+      cycle.ended === "reset_early"
+        ? `Reset early · ${exactFull(cycle.end, now, clock)}`
+        : `Ended ${exactFull(cycle.end, now, clock)}`,
+    lines: [
+      { text: `${usedText(cycle.peak, context)} · Peak`, tone: toneOf(cycle.peak, context.low) },
+      { text: `Opened ${exactFull(cycle.start, now, clock)}` },
+      ...(cycle.limitHitAt === null
+        ? []
+        : [{ text: `Reached 100% ${exactFull(cycle.limitHitAt, now, clock)}` }]),
+    ],
+  };
+}
+
 /** Every popover of a set of lanes, by id. */
 export function laneTips(lanes: readonly Lane[], context: TipContext): Map<string, PopoverContent> {
   const tips = new Map<string, PopoverContent>();
   for (const lane of lanes) {
     const roles: Role[] = lane.phase === "current" ? ["prev", "cur", "next"] : ["cur"];
     for (const role of roles) tips.set(windowTipId(lane, role), windowTip(lane, role, context));
+    for (const cycle of lane.past) tips.set(pastTipId(lane, cycle), pastTip(lane, cycle, context));
     for (const bank of lane.banks) tips.set(bankTipId(lane, bank), bankTip(lane, bank, context));
     for (const mark of lane.early) tips.set(earlyTipId(lane, mark), earlyTip(lane, mark, context));
   }

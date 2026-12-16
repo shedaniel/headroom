@@ -164,11 +164,46 @@ function inferredStart(
 }
 
 /**
+ * All closed windows of one limit from stored history, oldest first (both complete windows and
+ * clipped/restarted fragments). Works for active, ended, and idle (`notStarted`) windows so the
+ * Timeline can render real past cycles for every window kind.
+ */
+export function pastWindowsOf(
+  window: Pick<MeterWindow, "key" | "kind" | "start" | "end" | "seconds">,
+  entry: HistoryConnection | undefined,
+  cutoffAt: number,
+): PastWindow[] {
+  if (entry === undefined || window.kind === "other") return [];
+  const series = entry.series.find((item) => item.providerMetricKey === window.key);
+  if (series === undefined) return [];
+  const length =
+    window.start !== null && window.end !== null
+      ? window.end - window.start
+      : window.seconds !== null
+        ? window.seconds * 1000
+        : null;
+  if (length === null || length <= 0) return [];
+  const anchorStart = window.start ?? cutoffAt;
+  const anchorEnd = window.end ?? anchorStart + length;
+  const { complete, fragments } = pastWindows(
+    {
+      key: window.key,
+      kind: window.kind,
+      start: anchorStart,
+      end: anchorEnd,
+    },
+    series,
+    entry,
+  );
+  return [...complete, ...fragments].toSorted((a, b) => a.start - b.start);
+}
+
+/**
  * The closed windows of one limit. A window ends at its reset, at the start of the window after it, at an
  * early-reset event, or where the readings drop from 100 %; the last three are early resets.
  */
 function pastWindows(
-  window: MeterWindow & { readonly start: number; readonly end: number },
+  window: Pick<MeterWindow, "key" | "kind"> & { readonly start: number; readonly end: number },
   series: HistorySeries,
   entry: HistoryConnection,
 ): { complete: PastWindow[]; fragments: PastWindow[] } {

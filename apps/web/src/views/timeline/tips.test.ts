@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { connection, percent } from "@headroom/view-model/test-fixtures";
 import { laneOf } from "./lanes.ts";
-import { laneTips, tipLabel, usedText, windowTip, type TipContext } from "./tips.ts";
+import { laneTips, pastTipId, tipLabel, usedText, windowTip, type TipContext } from "./tips.ts";
 
 const hour = 3_600_000;
 const now = new Date(2025, 9, 3, 11, 0).getTime();
@@ -49,5 +49,36 @@ describe("popover wording", () => {
     const tips = laneTips([lane], context);
     expect([...tips.keys()]).toEqual([`${lane.id}:prev`, `${lane.id}:cur`, `${lane.id}:next`]);
     expect(tipLabel(windowTip(lane, "cur", context))).toContain("Resets in 2 days 8 h");
+  });
+  test("observed past cycles include peak usage and limit hit time in their popover", () => {
+    const prevEnd = new Date(2025, 8, 28, 19, 0).getTime();
+    const prevStart = new Date(2025, 8, 21, 19, 0).getTime();
+    const hitAt = new Date(2025, 8, 27, 15, 0).getTime();
+    const withHistory = laneOf(account, "weekly", now, {
+      id: account.id,
+      coverage: { firstAt: prevStart, lastAt: now, readings: 2 },
+      series: [
+        {
+          providerMetricKey: "seven_day",
+          scope: "window:604800s",
+          points: [
+            [prevStart + hour, 35],
+            [hitAt, 100],
+          ],
+          windows: [
+            { start: prevStart, end: prevEnd },
+            { start: prevEnd, end: new Date(2025, 9, 5, 19, 0).getTime() },
+          ],
+        },
+      ],
+      failures: [],
+      events: [],
+    });
+    if (withHistory === null) throw new Error("expected a weekly lane");
+    const tips = laneTips([withHistory], context);
+    const tip = tips.get(pastTipId(withHistory, withHistory.past[0]!));
+    expect(tip?.when).toBe("Ended Sun, Sep 28 · 19:00");
+    expect(tip?.lines[0]).toEqual({ text: "100% Used · Peak", tone: "bad" });
+    expect(tip?.lines.map((line) => line.text)).toContain("Reached 100% Sat, Sep 27 · 15:00");
   });
 });

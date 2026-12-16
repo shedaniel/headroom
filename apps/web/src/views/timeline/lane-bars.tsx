@@ -11,7 +11,15 @@ import {
   type Axis,
   type Box,
 } from "./range.ts";
-import { bankTipId, earlyTipId, tipLabel, usedText, windowTipId, type TipContext } from "./tips.ts";
+import {
+  bankTipId,
+  earlyTipId,
+  pastTipId,
+  tipLabel,
+  usedText,
+  windowTipId,
+  type TipContext,
+} from "./tips.ts";
 
 export type Tips = ReadonlyMap<string, PopoverContent>;
 
@@ -68,8 +76,31 @@ export function LaneBars(props: {
   const { kind } = lane;
   const nodes = [];
 
+  for (const cycle of lane.past) {
+    const box = placeSpan(axis, cycle.start, cycle.end);
+    if (box === null) continue;
+    const shown = displayMeter(cycle.peak, view, low, 0);
+    nodes.push(
+      <WindowBar
+        key={`past:${cycle.index}`}
+        tipId={pastTipId(lane, cycle)}
+        tips={tips}
+        variant="prev"
+        box={box}
+        text={usedText(cycle.peak, context)}
+        tone={shown.tone}
+        strip={shown.fill}
+      />,
+    );
+  }
+
   if (lane.phase === "current" && kind !== "session") {
-    const box = placeSpan(axis, lane.start - lane.lengthMs, lane.start);
+    const prevStart = lane.start - lane.lengthMs;
+    const prevEnd = lane.start;
+    const coveredByHistory = lane.past.some(
+      (cycle) => cycle.end > prevStart && cycle.start < prevEnd,
+    );
+    const box = coveredByHistory ? null : placeSpan(axis, prevStart, prevEnd);
     if (box !== null) {
       nodes.push(
         <WindowBar

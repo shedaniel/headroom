@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { demoHistory } from "@headroom/view-model/history-demo";
+
+import { useDevicePrefs } from "../../lib/device-prefs.ts";
 import { useSettings } from "../../lib/settings.tsx";
 import { useNow } from "../../lib/now.ts";
 import { prefersReducedMotion } from "../../ui/motion.ts";
@@ -7,6 +10,7 @@ import { HoverPopover } from "../../ui/hover-popover.tsx";
 import { Segmented } from "../../ui/segmented.tsx";
 import { SlideSwap, type SwapDirection } from "../../ui/slide-swap.tsx";
 import { LoadFailed, NoAccounts } from "../../dashboard/states.tsx";
+import { useHistory } from "../analytics/use-history.ts";
 import type { ViewProps } from "../props.ts";
 import { UpNextCard, WatchListCard } from "./cards.tsx";
 import { TimelineGrid, TimelineList } from "./chart.tsx";
@@ -102,9 +106,28 @@ function TimelineBoard(props: {
 }) {
   const { connections } = props;
   const { providerOrder } = props.overview;
+  const prefs = useDevicePrefs();
   const settingsState = useSettings();
   const { settings } = settingsState;
   const now = useNow();
+  const idsKey = useMemo(
+    () =>
+      connections
+        .map((connection) => connection.id)
+        .toSorted()
+        .join(","),
+    [connections],
+  );
+  const { state: historyState } = useHistory(
+    prefs.demo
+      ? {
+          key: `${prefs.demoSeed}:${prefs.demoAnchor}`,
+          make: () => demoHistory(prefs.demoSeed, connections, prefs.demoAnchor, 90),
+        }
+      : null,
+    idsKey,
+  );
+  const history = historyState.kind === "ready" ? historyState.history : null;
   const [position, setPosition] = useState<Position>({
     kind: "weekly",
     step: 0,
@@ -134,8 +157,8 @@ function TimelineBoard(props: {
   );
   const axis = useMemo(() => axisFor(kind, now, step), [kind, now, step]);
   const groups = useMemo(
-    () => laneGroups(connections, providerOrder, kind, now),
-    [connections, providerOrder, kind, now],
+    () => laneGroups(connections, providerOrder, kind, now, history),
+    [connections, providerOrder, kind, now, history],
   );
   const tips = useMemo(
     () =>
