@@ -68,6 +68,10 @@ Every metric below comes from direct HTTP collection unless noted. A completed l
 
 The user pastes the contents of an existing `auth.json` through the next step `paste_file` (`awaiting_input`). Headroom checks the shape, reads identity from the id-token claims, encrypts the file and never writes the plaintext back. A wrong-shape file ends the attempt as `failed` with a sanitized reason. The connection records the auth method `import`. Continue at step 7 above.
 
+### Nanaho Proxy (`api_key`)
+
+For OpenAI accounts managed by the owner's Nanaho Proxy (Codex2API) instance, the user enters the proxy's Admin API Key (`X-Admin-Key`) through the `api_key` step and chooses one of the proxy's OAuth OpenAI accounts through `select_account`. Collection reads `GET https://api2.0000528.xyz/api/admin/accounts/:id` and best-effort `GET https://api2.0000528.xyz/api/admin/accounts/:id/reset-credits`, mapping the 5-hour window, 7-day window, Spark window, credits balance and banked reset credits into the same Codex metrics. Refresh returns `not_refreshable` because Nanaho Proxy manages upstream OAuth token refresh. Reset credit redemption (`consume_reset_credit`) is disabled for Nanaho Proxy connections.
+
 ### Direct client fallback
 
 If the CLI route fails validation, use the direct device-code client from CLIProxyAPI [S4]. Request a device user code from the ChatGPT device endpoint and store the polling credential in the encrypted attempt state. Move to `awaiting_user` and return `device_code`. Poll the device token endpoint at the returned interval until approval, denial or expiry. Exchange the approval for tokens, read identity from the id-token claims and continue at step 7. The auth method is `device_code`. This route embeds the ChatGPT OAuth client, so the CLI route stays primary.

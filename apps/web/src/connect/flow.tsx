@@ -251,7 +251,7 @@ export function ConnectFlow(props: FlowProps) {
           onChange={switchMethod}
           options={methods.map((entry) => ({
             value: entry,
-            label: authMethodWords(entry),
+            label: authMethodWords(entry, provider),
             disabled: !isUsable(entry, availability),
           }))}
         />

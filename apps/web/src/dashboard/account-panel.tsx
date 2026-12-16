@@ -9,6 +9,7 @@ import {
   providerName,
   refreshFailed,
   statusOf,
+  viaLabel,
 } from "@headroom/view-model/labels";
 import { useDevicePrefs } from "../lib/device-prefs.ts";
 import { isDemoSite } from "../lib/site.ts";
@@ -172,6 +173,7 @@ export function AccountPanel(props: {
             custom={connection.name?.trim() ? connection.name.trim() : null}
             plan={planLabel(connection.plan)}
             identity={connection.identity}
+            via={viaLabel(connection)}
             onRenamed={onChanged}
           />
           <div className="right">

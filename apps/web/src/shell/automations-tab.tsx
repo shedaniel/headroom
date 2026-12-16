@@ -8,7 +8,7 @@ import {
   type AutoResetRule,
 } from "@headroom/core/contracts";
 import { autoResetAccounts, spendRows, type SpendRow } from "@headroom/view-model/automation";
-import { accountName, planLabel, providerName } from "@headroom/view-model/labels";
+import { accountName, planLabel, providerName, viaLabel } from "@headroom/view-model/labels";
 import type { OverviewConnection } from "@headroom/view-model/overview";
 import { formatNumber, formatUsd } from "@headroom/view-model/present";
 import { parsePositive } from "@headroom/view-model/wallet-money";
@@ -46,6 +46,7 @@ function AccountLabel(props: {
 }) {
   const { connection } = props;
   const plan = planLabel(connection.plan);
+  const via = viaLabel(connection);
   return (
     <span className="sbody auto-who">
       <b>
@@ -61,6 +62,7 @@ function AccountLabel(props: {
             <span className="who">{connection.identity}</span>
           </>
         )}
+        {via === null ? null : ` · ${via}`}
         {props.detail === undefined ? null : ` · ${props.detail}`}
       </span>
     </span>

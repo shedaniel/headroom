@@ -213,6 +213,9 @@
   color: var(--text-secondary);
   transition: filter var(--dur-standard) var(--ease-standard);
 }
+.via {
+  color: var(--text-muted);
+}
 html[data-privacy] .who {
   filter: blur(5px);
   user-select: none;

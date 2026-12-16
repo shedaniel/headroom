@@ -2,7 +2,13 @@ import type { CSSProperties } from "react";
 
 import { BrandMark } from "../../icons.tsx";
 import { meterWindows } from "@headroom/view-model/accounts";
-import { accountName, planLabel, providerName, statusOf } from "@headroom/view-model/labels";
+import {
+  accountName,
+  planLabel,
+  providerName,
+  statusOf,
+  viaLabel,
+} from "@headroom/view-model/labels";
 import { displayMeter } from "@headroom/view-model/tone";
 import { cx } from "../../ui/cx.ts";
 import { StatusPill, statusKindOf } from "../../ui/pill.tsx";
@@ -26,6 +32,7 @@ export function WhoCell(props: { readonly lane: Lane; readonly context: TipConte
   const { connection } = lane;
   const status = statusOf(connection);
   const plan = planLabel(connection.plan);
+  const via = viaLabel(connection);
   return (
     <div className="tl-who-cell">
       <div className="tl-id">
@@ -35,8 +42,14 @@ export function WhoCell(props: { readonly lane: Lane; readonly context: TipConte
         </span>
         {status.word === "Active" ? null : <StatusPill kind={statusKindOf(status.word)} />}
       </div>
-      {connection.identity === null ? null : (
-        <div className="who tl-ident">{connection.identity}</div>
+      {connection.identity === null && via === null ? null : (
+        <div className="tl-ident">
+          {connection.identity === null ? null : <span className="who">{connection.identity}</span>}
+          {connection.identity !== null && via !== null ? (
+            <span className="via">{" · "}</span>
+          ) : null}
+          {via === null ? null : <span className="via">{via}</span>}
+        </div>
       )}
       <div className="tl-chips">
         {meterWindows(connection)

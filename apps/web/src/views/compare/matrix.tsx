@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 
 import { AlertIcon, PauseIcon } from "../../icons.tsx";
+import { viaLabel } from "@headroom/view-model/labels";
 import { formatNumber } from "@headroom/view-model/present";
 import { When } from "../../lib/when.tsx";
 import { Bar } from "../../ui/bar.tsx";
@@ -197,9 +198,17 @@ function AccountCell(props: { readonly row: Row; readonly recommended: boolean }
             </span>
           )}
         </>
-      ) : row.connection.identity === null ? null : (
+      ) : row.connection.identity === null && viaLabel(row.connection) === null ? null : (
         <span className="sub">
-          <span className="who">{row.connection.identity}</span>
+          {row.connection.identity === null ? null : (
+            <span className="who">{row.connection.identity}</span>
+          )}
+          {row.connection.identity !== null && viaLabel(row.connection) !== null ? (
+            <span className="via">{" · "}</span>
+          ) : null}
+          {viaLabel(row.connection) === null ? null : (
+            <span className="via">{viaLabel(row.connection)}</span>
+          )}
         </span>
       )}
     </div>

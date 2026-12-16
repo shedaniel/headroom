@@ -1,0 +1,73 @@
+{
+  "accounts": [
+    {
+      "id": 101,
+      "name": "External API",
+      "email": "https://gateway.example.invalid/v1",
+      "plan_type": "api",
+      "account_type": "responses_api",
+      "status": "active",
+      "enabled": true
+    },
+    {
+      "id": 201,
+      "name": "Plus Work",
+      "email": "alice@example.invalid",
+      "chatgpt_account_id": "acct-synth-plus",
+      "effective_workspace_id": "ws-synth-plus",
+      "plan_type": "plus",
+      "account_type": "oauth",
+      "status": "active",
+      "enabled": true,
+      "usage_percent_5h": 15,
+      "usage_percent_7d": 62,
+      "usage_percent_spark": 8,
+      "reset_5h_at": "2026-12-16T18:00:00Z",
+      "reset_7d_at": "2026-12-21T00:00:00Z",
+      "usage_window_7d_seconds": 604800,
+      "rate_limit_reset_credits": 1,
+      "credits_valid": true,
+      "credits_balance": "0",
+      "credits_has_credits": false,
+      "credits_unlimited": false
+    },
+    {
+      "id": 202,
+      "name": "Pro Main",
+      "email": "bob@example.invalid",
+      "chatgpt_account_id": "acct-synth-pro",
+      "effective_workspace_id": "ws-synth-pro",
+      "plan_type": "pro",
+      "account_type": "oauth",
+      "status": "active",
+      "enabled": true,
+      "usage_percent_5h": null,
+      "usage_percent_7d": 12,
+      "usage_percent_spark": null,
+      "reset_7d_at": "2026-12-22T09:00:00Z",
+      "usage_window_7d_seconds": 604800,
+      "rate_limit_reset_credits": 2,
+      "credits_valid": true,
+      "credits_balance": "1234.50",
+      "credits_has_credits": true,
+      "credits_unlimited": false
+    },
+    {
+      "id": 203,
+      "name": "Free Backup",
+      "email": "carol@example.invalid",
+      "plan_type": "free",
+      "account_type": "oauth",
+      "status": "active",
+      "enabled": false,
+      "usage_percent_5h": null,
+      "usage_percent_7d": 0,
+      "usage_percent_spark": null,
+      "rate_limit_reset_credits": null,
+      "credits_valid": true,
+      "credits_balance": null,
+      "credits_has_credits": false,
+      "credits_unlimited": false
+    }
+  ]
+}

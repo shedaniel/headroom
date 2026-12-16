@@ -200,7 +200,10 @@ export class AutoResetService {
     const connection = this.deps.connections.get(connectionId);
     if (!connection || (connection.state !== "ready" && connection.state !== "partial"))
       return { status: "skipped", reason: "not_ready" };
-    if (!this.deps.actions.supported(connection.provider).includes("consume_reset_credit"))
+    if (
+      (connection.provider === "codex" && connection.authMethod === "api_key") ||
+      !this.deps.actions.supported(connection.provider).includes("consume_reset_credit")
+    )
       return { status: "skipped", reason: "unsupported" };
     return this.deps.snapshots.latest(connectionId) ?? { status: "skipped", reason: "no_snapshot" };
   }

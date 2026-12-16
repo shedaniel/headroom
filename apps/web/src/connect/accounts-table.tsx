@@ -10,6 +10,7 @@ import {
   planLabel,
   providerName,
   statusOf,
+  viaLabel,
 } from "@headroom/view-model/labels";
 import { connectionBusyMessage, isConnectionBusy } from "../lib/connection-busy.ts";
 import { messageOf } from "../lib/load.ts";
@@ -130,6 +131,7 @@ function AccountRow(props: {
   const { connection } = props;
   const name = accountName(connection);
   const plan = planLabel(connection.plan);
+  const via = viaLabel(connection);
   const status = statusOf(connection);
   return (
     <tr data-account={connection.id}>
@@ -154,6 +156,7 @@ function AccountRow(props: {
           ) : (
             <span className="who">{connection.identity}</span>
           )}
+          {via === null ? null : <span className="via">{` · ${via}`}</span>}
         </span>
       </td>
       <LimitsCell connection={connection} />

@@ -1,7 +1,7 @@
 import { useId } from "react";
 
 import { BrandMark, PencilIcon, PlusIcon } from "../../icons.tsx";
-import { accountName, planLabel, providerName } from "@headroom/view-model/labels";
+import { accountName, planLabel, providerName, viaLabel } from "@headroom/view-model/labels";
 import { dayLabel } from "@headroom/view-model/wallet-dates";
 import { presentPanel } from "@headroom/view-model/present";
 import { formatMoney } from "@headroom/view-model/wallet-money";
@@ -108,6 +108,7 @@ function AccountRow(props: {
   const { connection, nextRenewal } = account;
   const name = accountName(connection);
   const plan = planLabel(connection.plan);
+  const via = viaLabel(connection);
   return (
     <li className="w-row">
       <div className="w-who">
@@ -122,8 +123,16 @@ function AccountRow(props: {
             </span>
           )}
         </span>
-        {connection.identity === null ? null : (
-          <span className="w-sub who">{connection.identity}</span>
+        {connection.identity === null && via === null ? null : (
+          <span className="w-sub">
+            {connection.identity === null ? null : (
+              <span className="who">{connection.identity}</span>
+            )}
+            {connection.identity !== null && via !== null ? (
+              <span className="via">{" · "}</span>
+            ) : null}
+            {via === null ? null : <span className="via">{via}</span>}
+          </span>
         )}
       </div>
       <div className="w-col w-c-cost" data-label="Cost / Month">

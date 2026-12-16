@@ -22,6 +22,20 @@ export const codexCredentialSchema = z.object({
 });
 export type CodexCredential = z.infer<typeof codexCredentialSchema>;
 
+/** Stored credential for an OpenAI account tracked through Nanaho Proxy's admin API. */
+const nanahoProxyCredentialSchema = z.object({
+  kind: z.literal("nanaho_proxy"),
+  adminKey: z.string().min(1),
+  accountId: z.number().int().positive(),
+});
+export type NanahoProxyCredential = z.infer<typeof nanahoProxyCredentialSchema>;
+
+export const storedCodexCredentialSchema = z.union([
+  nanahoProxyCredentialSchema,
+  codexCredentialSchema,
+]);
+export type StoredCodexCredential = z.infer<typeof storedCodexCredentialSchema>;
+
 /** Claims in the OpenAI id token. Only the fields Headroom reads. */
 export const idTokenClaimsSchema = z.object({
   exp: z.number().int(),
@@ -127,4 +141,37 @@ export const resetCreditsResponseSchema = z
 /** `POST /wham/rate-limit-reset-credits/consume`. Loose; the binary names `windows_reset` on the response. */
 export const consumeResetCreditResponseSchema = z
   .object({ windows_reset: z.unknown().optional() })
+  .loose();
+
+/** One account entry from `GET /api/admin/accounts?channel=codex` or `GET /api/admin/accounts/:id`. */
+export const nanahoAccountSchema = z
+  .object({
+    id: z.number().int().positive(),
+    name: maybe(z.string()),
+    email: maybe(z.string()),
+    chatgpt_account_id: maybe(z.string()),
+    effective_workspace_id: maybe(z.string()),
+    plan_type: maybe(z.string()),
+    account_type: maybe(z.string()),
+    status: maybe(z.string()),
+    enabled: maybe(z.boolean()),
+    usage_percent_5h: maybe(z.number()),
+    usage_percent_7d: maybe(z.number()),
+    usage_percent_spark: maybe(z.number()),
+    reset_5h_at: maybe(z.union([z.string(), z.number()])),
+    reset_7d_at: maybe(z.union([z.string(), z.number()])),
+    usage_window_7d_seconds: maybe(z.number().int()),
+    rate_limit_reset_credits: maybe(z.number().int()),
+    credits_valid: maybe(z.boolean()),
+    credits_balance: maybe(z.union([z.number(), z.string()])),
+    credits_has_credits: maybe(z.boolean()),
+    credits_unlimited: maybe(z.boolean()),
+  })
+  .loose();
+export type NanahoAccount = z.infer<typeof nanahoAccountSchema>;
+
+export const nanahoAccountsListSchema = z
+  .object({
+    accounts: z.array(nanahoAccountSchema),
+  })
   .loose();

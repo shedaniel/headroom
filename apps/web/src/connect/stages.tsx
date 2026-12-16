@@ -136,7 +136,9 @@ function KeyStage(
           Connect
         </Button>
         <OpenLink url={step.keyPageUrl} primary={false}>
-          {`Open ${props.provider} Key Page`}
+          {props.provider === "Codex" && props.method === "api_key"
+            ? "Open Nanaho Proxy"
+            : `Open ${props.provider} Key Page`}
         </OpenLink>
         <CancelButton onCancel={props.onCancel} />
       </div>

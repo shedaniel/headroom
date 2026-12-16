@@ -160,7 +160,10 @@ export function connectionRoutes(ctx: AppContext): Hono<Env> {
     if (!connection) return c.json({ error: "unknown_connection" }, 404);
     const body = autoResetRuleSchema.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: "invalid_body" }, 400);
-    if (!ctx.actions.supported(connection.provider).includes("consume_reset_credit"))
+    if (
+      (connection.provider === "codex" && connection.authMethod === "api_key") ||
+      !ctx.actions.supported(connection.provider).includes("consume_reset_credit")
+    )
       return c.json({ error: "unsupported_action" }, 409);
     ctx.automation.setAutoReset(connection.id, body.data);
     return c.json({ autoReset: ctx.automation.autoReset(connection.id) });

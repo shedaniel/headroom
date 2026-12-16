@@ -19,6 +19,7 @@ export function AccountTitle(props: {
   readonly custom: string | null;
   readonly plan: string | null;
   readonly identity: string | null;
+  readonly via?: string | null;
   readonly onRenamed: () => Promise<void>;
 }) {
   const { id, name, custom, onRenamed } = props;
@@ -119,9 +120,17 @@ export function AccountTitle(props: {
           </output>
         ) : null}
       </h3>
-      {props.identity === null ? null : (
+      {props.identity === null && (props.via ?? null) === null ? null : (
         <div className="ident">
-          <span className="who">{props.identity}</span>
+          {props.identity === null ? null : <span className="who">{props.identity}</span>}
+          {props.identity !== null && (props.via ?? null) !== null ? (
+            <span className="via" aria-hidden="true">
+              ·
+            </span>
+          ) : null}
+          {props.via === null || props.via === undefined ? null : (
+            <span className="via">{props.via}</span>
+          )}
         </div>
       )}
     </div>

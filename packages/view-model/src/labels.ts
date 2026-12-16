@@ -80,8 +80,18 @@ const methodWords: Record<AuthMethod, string> = {
 };
 
 /** Short words for how a provider signs in, shown on its connect card. */
-export function authMethodWords(method: AuthMethod): string {
+export function authMethodWords(method: AuthMethod, provider?: Provider): string {
+  if (provider === "codex" && method === "api_key") return "Nanaho Proxy";
   return methodWords[method];
+}
+
+/** Subtle source label for accounts connected through a proxy rather than directly. */
+export function viaLabel(
+  connection: Pick<OverviewConnection, "provider" | "authMethod">,
+): string | null {
+  return connection.provider === "codex" && connection.authMethod === "api_key"
+    ? "via Nanaho Proxy"
+    : null;
 }
 
 type StatusTone = "good" | "warn" | "bad" | "quiet";

@@ -9,6 +9,7 @@ import {
   planLabel,
   providerName,
   statusOf,
+  viaLabel,
 } from "@headroom/view-model/labels";
 import { useNow } from "../../lib/now.ts";
 import { presentPanel } from "@headroom/view-model/present";
@@ -47,6 +48,7 @@ export function AccountRow(props: {
   const inactive = isInactive(connection);
   const headline = headlineOf(connection, model.cells);
   const plan = planLabel(connection.plan);
+  const via = viaLabel(connection);
   // The figures count up the first time a row opens, so a closed row does not render them at all.
   const [seen, setSeen] = useState(open);
   if (open && !seen) setSeen(true);
@@ -74,7 +76,7 @@ export function AccountRow(props: {
                   </span>
                 )}
               </span>
-              {props.showProvider || connection.identity !== null ? (
+              {props.showProvider || connection.identity !== null || via !== null ? (
                 <span className="d-sub">
                   {props.showProvider ? providerName(connection.provider) : null}
                   {props.showProvider && connection.identity !== null ? " · " : null}
@@ -83,6 +85,10 @@ export function AccountRow(props: {
                       <Breakable text={connection.identity} />
                     </span>
                   )}
+                  {(props.showProvider || connection.identity !== null) && via !== null ? (
+                    <span className="via">{" · "}</span>
+                  ) : null}
+                  {via === null ? null : <span className="via">{via}</span>}
                 </span>
               ) : null}
             </span>

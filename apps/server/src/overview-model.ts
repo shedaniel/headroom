@@ -330,7 +330,10 @@ export function overviewConnections(source: OverviewSource, now: number) {
         : null,
       actions: {
         enabled: source.actions.enabled,
-        supported: [...source.actions.supported(connection.provider)],
+        supported:
+          connection.provider === "codex" && connection.authMethod === "api_key"
+            ? []
+            : [...source.actions.supported(connection.provider)],
       },
       events: events.get(connection.id) ?? [],
       pace: paces.get(connection.id) ?? [],
