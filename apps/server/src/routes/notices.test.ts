@@ -29,10 +29,8 @@ describe("notice read routes", () => {
     expect(await unread.json()).toEqual({ ids: ["b"] });
   });
 
-  test("needs a session and a valid body", async () => {
+  test("needs a valid body", async () => {
     const h = await harness();
-    expect((await h.get({})).status).toBe(401);
-    expect((await h.put({ ids: ["a"], read: true }, {})).status).toBe(401);
     for (const body of [null, {}, { ids: ["a"] }, { ids: [1], read: true }, { ids: [], read: 1 }]) {
       // eslint-disable-next-line no-await-in-loop -- sequential keeps the failures readable
       const response = await h.put(body);

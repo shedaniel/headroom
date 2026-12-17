@@ -95,6 +95,6 @@ describe("web UI in the app", () => {
       expect(asset.headers.get("content-security-policy")).toContain("default-src 'self'");
       const route = await app.request(url(ctx, "/connect"));
       expect(await route.text()).toContain("shell");
-      expect((await app.request(url(ctx, "/api/me"))).status).toBe(401);
+      expect((await app.request(url(ctx, "/api/me"))).status).toBe(200);
     }));
 });

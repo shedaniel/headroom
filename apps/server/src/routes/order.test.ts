@@ -52,16 +52,6 @@ const effectiveSchema = z.object({
 });
 
 describe("PUT /api/order", () => {
-  test("needs a session", async () => {
-    const h = await harness();
-    const body = { providers: [], accounts: {} };
-    const anonymous = await h.app.request(url(h.ctx, "/api/order"), {
-      ...jsonPost(h.ctx, body),
-      method: "PUT",
-    });
-    expect(anonymous.status).toBe(401);
-  });
-
   test("rejects unknown providers, duplicates, wrong-provider and unknown ids", async () => {
     const h = await harness();
     const a = h.add("codex", "a");

@@ -66,12 +66,6 @@ const rule = {
 } as const;
 
 describe("PUT/DELETE /api/connections/:id/auto-reset", () => {
-  test("needs a session", async () => {
-    const h = await harness();
-    expect((await h.send("PUT", `${h.id}/auto-reset`, rule, false)).status).toBe(401);
-    expect((await h.send("DELETE", `${h.id}/auto-reset`, undefined, false)).status).toBe(401);
-  });
-
   test("sets, replaces and clears the rule", async () => {
     const h = await harness();
     const set = await h.send("PUT", `${h.id}/auto-reset`, rule);
@@ -111,14 +105,6 @@ describe("PUT/DELETE /api/connections/:id/auto-reset", () => {
 });
 
 describe("PUT/DELETE /api/connections/:id/budgets/:metricKey", () => {
-  test("needs a session", async () => {
-    const h = await harness();
-    expect(
-      (await h.send("PUT", `${h.id}/budgets/on_demand.used`, { amount: 5 }, false)).status,
-    ).toBe(401);
-    expect((await h.send("DELETE", `${h.id}/budgets/x`, undefined, false)).status).toBe(401);
-  });
-
   test("sets a budget in the metric's unit and answers with all budgets", async () => {
     const h = await harness();
     h.snapshot([

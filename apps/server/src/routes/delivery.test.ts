@@ -68,11 +68,6 @@ async function harness() {
 const createTelegram = { type: "telegram", botToken: token, chatId: "-100123", chatTitle: "Ops" };
 
 describe("delivery routes", () => {
-  test("every route needs a session", async () => {
-    const { app, ctx } = await harness();
-    expect((await app.request(url(ctx, "/api/delivery/channels"))).status).toBe(401);
-  });
-
   test("a cross-site write is rejected", async () => {
     const { app, ctx, cookie } = await harness();
     const response = await app.request(

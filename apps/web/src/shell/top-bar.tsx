@@ -18,7 +18,6 @@ export function TopBar(props: {
   readonly name: string;
   readonly notifications: NotificationsView;
   readonly onSettings: () => void;
-  readonly onAccount: () => void;
 }) {
   return (
     <header className="top">
@@ -33,7 +32,7 @@ export function TopBar(props: {
           </ButtonLink>
         )}
         <NotificationCentre notifications={props.notifications} />
-        <AccountMenu name={props.name} onSettings={props.onSettings} onAccount={props.onAccount} />
+        <AccountMenu name={props.name} onSettings={props.onSettings} />
       </nav>
     </header>
   );

@@ -35,11 +35,6 @@ async function harness() {
 }
 
 describe("GET /api/history", () => {
-  test("requires a session", async () => {
-    const h = await harness();
-    expect((await h.app.request(url(h.ctx, "/api/history"))).status).toBe(401);
-  });
-
   test("returns the contract shape with the range, bucket and retention", async () => {
     const h = await harness();
     const row = h.add("a1");

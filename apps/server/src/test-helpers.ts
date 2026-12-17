@@ -33,22 +33,6 @@ export function url(ctx: AppContext, path: string): string {
   return `${baseUrl(ctx.config)}${path}`;
 }
 
-/** Collect every Set-Cookie pair into one Cookie header value. */
-export function cookiesFrom(response: Response): string {
-  return response.headers
-    .getSetCookie()
-    .map((line) => line.split(";")[0] ?? "")
-    .filter((pair) => pair.length > 0)
-    .join("; ");
-}
-
-export const owner = {
-  name: "Owner",
-  email: "owner@example.com",
-  username: "owner",
-  password: "correct horse battery",
-};
-
 export function jsonPost(
   ctx: AppContext,
   body: unknown,
@@ -61,11 +45,10 @@ export function jsonPost(
   };
 }
 
-/** Sign the owner up and return a Cookie header for authenticated requests. */
+/** Auth is disabled in this internal fork; returns an empty cookie header. */
 export async function signedIn(
-  ctx: AppContext,
-  app: { request: (input: string, init?: RequestInit) => Response | Promise<Response> },
+  _ctx: AppContext,
+  _app: { request: (input: string, init?: RequestInit) => Response | Promise<Response> },
 ): Promise<string> {
-  const response = await app.request(url(ctx, "/api/auth/sign-up/email"), jsonPost(ctx, owner));
-  return cookiesFrom(response);
+  return "";
 }

@@ -37,13 +37,6 @@ function harness(fail = false) {
 }
 
 describe("exchange rate routes", () => {
-  test("GET needs a signed-in owner", async () => {
-    const h = harness();
-    const get = await h.app.request(url(h.ctx, "/api/exchange-rates"));
-    expect(get.status).toBe(401);
-    expect(h.calls()).toBe(0);
-  });
-
   test("GET fetches on first read and serves the cache after", async () => {
     const h = harness();
     const cookie = await signedIn(h.ctx, h.app);
@@ -76,14 +69,8 @@ describe("exchange rate routes", () => {
     });
   });
 
-  test("POST /refresh needs a signed-in owner and respects the cooldown", async () => {
+  test("POST /refresh respects the cooldown", async () => {
     const h = harness();
-    const anonymous = await h.app.request(
-      url(h.ctx, "/api/exchange-rates/refresh"),
-      jsonPost(h.ctx, {}),
-    );
-    expect(anonymous.status).toBe(401);
-    expect(h.calls()).toBe(0);
     const cookie = await signedIn(h.ctx, h.app);
     const post = () =>
       h.app.request(url(h.ctx, "/api/exchange-rates/refresh"), jsonPost(h.ctx, {}, { cookie }));

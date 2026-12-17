@@ -1,12 +1,61 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { ApiError, api } from "./api.ts";
-import { AuthFrame, AuthSkeleton, Unreachable } from "./auth-pages.tsx";
+import "./auth-pages.css";
 import { useLoad } from "./lib/load.ts";
 import { href } from "./router.ts";
 import { Button, ButtonLink } from "./ui/button.tsx";
+import { Lockup } from "./ui/lockup.tsx";
+import { Sk } from "./ui/skeleton.tsx";
 
 const expired = "This code has expired. Start again from your Mac.";
+
+function AuthFrame(props: {
+  readonly title: string;
+  readonly note?: string;
+  readonly children?: ReactNode;
+}) {
+  return (
+    <main className="auth-page">
+      <div className="auth-card">
+        <Lockup />
+        <h1>{props.title}</h1>
+        {props.note === undefined ? null : <p className="muted">{props.note}</p>}
+        {props.children}
+      </div>
+    </main>
+  );
+}
+
+function AuthSkeleton() {
+  return (
+    <main className="auth-page" aria-busy="true">
+      <div className="auth-card">
+        <Lockup />
+        <Sk width={180} height={24} />
+        <Sk width="100%" height={36} />
+      </div>
+    </main>
+  );
+}
+
+function Unreachable(props: {
+  readonly task: string;
+  readonly status: number | null;
+  readonly busy: boolean;
+  readonly onRetry: () => void;
+}) {
+  return (
+    <AuthFrame
+      title="Headroom Is Unreachable"
+      note={`Could not ${props.task}${props.status === null ? "." : ` (${props.status}).`}`}
+    >
+      <Button variant="primary" busy={props.busy} onClick={props.onRetry}>
+        Try Again
+      </Button>
+    </AuthFrame>
+  );
+}
 
 /** Where a Mac that asked to connect (D48) meets the signed-in owner: allow it, or not. */
 export function PairPage(props: { readonly code: string }) {

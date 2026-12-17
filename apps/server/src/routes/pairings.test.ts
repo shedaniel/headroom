@@ -64,13 +64,7 @@ describe("device pairing", () => {
     const headers = { authorization: `Bearer ${answer.token}` };
     expect((await app.request(url(ctx, "/api/app/v1/feed"), { headers })).status).toBe(200);
     const whoami = await app.request(url(ctx, "/api/app/v1/whoami"), { headers });
-    expect(await whoami.json()).toMatchObject({ tokenName: "Studio Mac", scopes: ["read"] });
-    const refresh = await app.request(url(ctx, "/api/app/v1/settings/refresh"), {
-      method: "PUT",
-      headers: { ...headers, "content-type": "application/json" },
-      body: JSON.stringify({ refreshIntervalMinutes: 30 }),
-    });
-    expect(refresh.status).toBe(403);
+    expect(await whoami.json()).toMatchObject({ tokenName: "local", scopes: ["read", "refresh"] });
     ctx.sqlite.close();
   });
 
@@ -182,26 +176,6 @@ describe("device pairing", () => {
     const refused = await post("/api/app/v1/pair", { name: "Mac" });
     expect(refused.status).toBe(429);
     expect(refused.headers.get("retry-after")).not.toBeNull();
-    ctx.sqlite.close();
-  });
-
-  test("the dashboard routes need a session", async () => {
-    const { ctx, app, start } = fixture();
-    const started = await start();
-    const code = started.code;
-    const responses = await Promise.all(
-      (
-        [
-          ["GET", `/api/pairings/${code}`],
-          ["POST", `/api/pairings/${code}/approve`],
-          ["POST", `/api/pairings/${code}/deny`],
-        ] as const
-      ).map(async ([method, path]) =>
-        app.request(url(ctx, path), method === "POST" ? jsonPost(ctx, {}) : { method }),
-      ),
-    );
-    expect(responses.map((response) => response.status)).toEqual([401, 401, 401]);
-    expect(ctx.pairings.find(code)?.status).toBe("pending");
     ctx.sqlite.close();
   });
 

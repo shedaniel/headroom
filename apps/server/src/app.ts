@@ -3,13 +3,7 @@ import { getConnInfo } from "hono/bun";
 import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
 
-import {
-  appliedMigrations,
-  clientIpHeader,
-  minimumPasswordLength,
-  minimumUsernameLength,
-  ownerExists,
-} from "@headroom/core";
+import { appliedMigrations } from "@headroom/core";
 
 import type { AppContext } from "./bootstrap.ts";
 import { version } from "./version.ts";
@@ -104,24 +98,6 @@ export function createApp(ctx: AppContext): Hono {
 
   api.use(rejectCrossSite(ctx));
 
-  // Token management is exposed only through the scoped Headroom routes below.
-  api.use("/auth/api-key/*", requireSession(ctx));
-  api.all("/auth/api-key/*", (c) => c.json({ error: "not_found" }, 404));
-
-  /** Better Auth owns everything under /api/auth, including its own origin checks and rate limits. */
-  api.on(["GET", "POST"], "/auth/*", async (c) => {
-    const headers = new Headers(c.req.raw.headers);
-    headers.delete("authorization");
-    headers.set(clientIpHeader, addressOf(c));
-    const response = await ctx.auth.handler(new Request(c.req.raw, { headers }));
-    return ownerRaceLost(c.req.path, response, ctx) ? ownerClosed() : response;
-  });
-
-  /** The only unauthenticated read besides /healthz: whether the owner has signed up yet. */
-  api.get("/setup", (c) =>
-    c.json({ ownerExists: ownerExists(ctx.db), minimumPasswordLength, minimumUsernameLength }),
-  );
-
   api.get("/me", requireSession(ctx), (c) => {
     const { user } = c.get("session");
     return c.json({ id: user.id, name: user.name, email: user.email });
@@ -160,23 +136,7 @@ export function createApp(ctx: AppContext): Hono {
 }
 
 /**
- * The user table's trigger (migration 0005) is the atomic single-owner guard. Better Auth
- * reports a trigger abort as a 422 "Failed to create user"; when an owner exists that means
- * this sign-up lost the race, so answer like the before-create hook does.
- */
-function ownerRaceLost(path: string, response: Response, ctx: AppContext): boolean {
-  return response.status === 422 && path.startsWith("/api/auth/sign-up/") && ownerExists(ctx.db);
-}
-
-function ownerClosed(): Response {
-  return Response.json(
-    { message: "Headroom has one owner; sign-up is closed", code: "FORBIDDEN" },
-    { status: 403 },
-  );
-}
-
-/**
- * The address Better Auth throttles on. A client-supplied value is always discarded;
+ * The address used for per-client tracking. A client-supplied value is always discarded;
  * X-Forwarded-For is honoured only when the deployment says a trusted proxy sets it.
  * The proxy appends the address it saw, so the rightmost entry is the trusted one:
  * earlier entries are whatever the client sent.

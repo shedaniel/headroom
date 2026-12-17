@@ -40,19 +40,6 @@ const paid = {
 };
 
 describe("/api/wallet", () => {
-  test("every route needs a session", async () => {
-    const h = await harness();
-    const calls = await Promise.all([
-      h.send("GET", "", undefined, false),
-      h.send("PUT", `/costs/${h.id}`, paid, false),
-      h.send("DELETE", `/costs/${h.id}`, undefined, false),
-      h.send("POST", "/top-ups", {}, false),
-      h.send("DELETE", "/top-ups/x", undefined, false),
-      h.send("PUT", "/top-ups/x", {}, false),
-    ]);
-    expect(calls.map((r) => r.status)).toEqual([401, 401, 401, 401, 401, 401]);
-  });
-
   test("an empty book", async () => {
     const h = await harness();
     const response = await h.send("GET", "");

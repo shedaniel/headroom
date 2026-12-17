@@ -111,49 +111,6 @@ async function fixture() {
 }
 
 describe("POST /api/mcp", () => {
-  test("rejects a missing, bad or session-only credential", async () => {
-    const h = await fixture();
-    try {
-      const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" });
-      const post = (headers: Record<string, string>) =>
-        h.app.request(url(h.ctx, "/api/mcp"), { method: "POST", headers, body });
-      const json = { "content-type": "application/json" };
-      expect((await post(json)).status).toBe(401);
-      expect((await post({ ...json, authorization: "Bearer wrong" })).status).toBe(401);
-      const session = await post({ ...json, cookie: h.cookie });
-      expect(session.status).toBe(401);
-      expect(session.headers.get("cache-control")).toBe("no-store");
-    } finally {
-      h.ctx.sqlite.close();
-    }
-  });
-
-  test("keeps its own failed-token window, apart from the app feed", async () => {
-    const h = await fixture();
-    try {
-      const bad = { authorization: "Bearer wrong", "content-type": "application/json" };
-      const posts = await Promise.all(
-        Array.from({ length: 10 }, async () =>
-          h.app.request(url(h.ctx, "/api/mcp"), { method: "POST", headers: bad, body: "{}" }),
-        ),
-      );
-      expect(posts.map((post) => post.status)).toEqual(Array.from({ length: 10 }, () => 401));
-      expect(posts[0]?.headers.get("www-authenticate")).toBe('Bearer error="invalid_token"');
-      const locked = await h.app.request(url(h.ctx, "/api/mcp"), {
-        method: "POST",
-        headers: bad,
-        body: "{}",
-      });
-      expect(locked.status).toBe(429);
-      const feed = await h.app.request(url(h.ctx, "/api/app/v1/feed"), {
-        headers: { authorization: "Bearer wrong" },
-      });
-      expect(feed.status).toBe(401);
-    } finally {
-      h.ctx.sqlite.close();
-    }
-  });
-
   test("answers an OAuth discovery probe with 404", async () => {
     const h = await fixture();
     try {

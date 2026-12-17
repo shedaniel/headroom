@@ -1,9 +1,7 @@
-import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useMemo } from "react";
 
-import { AuthSkeleton, SignedOutPage, Unreachable } from "./auth-pages.tsx";
 import { PairPage } from "./pair-page.tsx";
 import { isDemoId } from "./api.ts";
-import { authClient } from "./auth.ts";
 import { ConnectSkeleton } from "./connect/skeletons.tsx";
 import { DashboardPage } from "./dashboard/page.tsx";
 import { useDemoOverview } from "./dashboard/use-demo-overview.ts";
@@ -11,20 +9,13 @@ import { demoOwnerName } from "@headroom/view-model/demo";
 import { demoWallet } from "@headroom/view-model/wallet-demo";
 import { expiringTopUps } from "@headroom/view-model/notifications";
 import { useOverview } from "./dashboard/use-overview.ts";
-import {
-  browserStorage,
-  readSessionHint,
-  saveSessionHint,
-  saveUsername,
-  saveView,
-  useDevicePrefs,
-} from "./lib/device-prefs.ts";
+import { browserStorage, saveUsername, saveView, useDevicePrefs } from "./lib/device-prefs.ts";
 import { CompareSkeleton } from "./views/compare/skeleton.tsx";
 import { DetailedSkeleton } from "./views/detailed/skeleton.tsx";
 import { AnalyticsSkeleton } from "./views/analytics/skeleton.tsx";
 import { TimelineSkeleton } from "./views/timeline/skeleton.tsx";
 import { WalletSkeleton } from "./views/wallet/skeleton.tsx";
-import { historyStore, prefetchHistory } from "./lib/history-store.ts";
+import { prefetchHistory } from "./lib/history-store.ts";
 import { lazyNamed } from "./lib/lazy-named.ts";
 import { demoReadyEvent, isDemoSite } from "./lib/site.ts";
 import { SettingsProvider } from "./lib/settings.tsx";
@@ -32,7 +23,6 @@ import { useWallet } from "./lib/wallet-store.ts";
 import { groupByProvider } from "@headroom/view-model/labels";
 import { useNotifications } from "./lib/use-notifications.ts";
 import { href, useRoute, viewOf, type Route } from "./router.ts";
-import { BootFrame } from "./shell/boot.tsx";
 import { Shell } from "./shell/shell.tsx";
 
 // Everything but the Overview loads on demand. Each fallback is the page's own skeleton, which is also what the
@@ -170,34 +160,8 @@ function SignedIn(props: { readonly name: string }) {
   );
 }
 
-/**
- * This browser was signed in last time, so the first paint is the dashboard frame, not the sign-in card.
- * The demo site is always signed in.
- */
-function wasSignedIn(): boolean {
-  if (isDemoSite) return true;
-  const storage = browserStorage();
-  return storage !== null && readSessionHint(storage);
-}
-
 export function App() {
-  const session = authClient.useSession();
   const route = useRoute();
-  const [hinted] = useState(wasSignedIn);
-  const [retrying, setRetrying] = useState(false);
-  const signedIn = session.isPending ? null : session.data !== null && !session.error;
-  const sessionId = session.data?.session.id ?? null;
-  // The kept Analytics history belongs to one session: forget it when that session ends or changes.
-  const heldSession = useRef(sessionId);
-  useEffect(() => {
-    if (heldSession.current !== null && heldSession.current !== sessionId) historyStore.clear();
-    heldSession.current = sessionId;
-  }, [sessionId]);
-  useEffect(() => {
-    if (signedIn === null || session.error) return;
-    const storage = browserStorage();
-    if (storage !== null) saveSessionHint(storage, signedIn);
-  }, [signedIn, session.error]);
   if (Gallery !== null && route.page === "gallery") {
     return (
       <Suspense fallback={null}>
@@ -205,28 +169,10 @@ export function App() {
       </Suspense>
     );
   }
-  if (session.isPending)
-    return hinted && route.page !== "pair" ? <BootFrame route={route} /> : <AuthSkeleton />;
-  if (session.error) {
-    return (
-      <Unreachable
-        task="check your session"
-        status={session.error.status}
-        busy={retrying}
-        onRetry={() => {
-          setRetrying(true);
-          void Promise.resolve(session.refetch()).finally(() => setRetrying(false));
-        }}
-      />
-    );
-  }
-  const pairing = route.page === "pair" ? route.code : null;
-  if (session.data === null) return <SignedOutPage pairing={pairing} />;
-  if (pairing !== null) return <PairPage code={pairing} />;
-  const user = session.data.user;
+  if (route.page === "pair") return <PairPage code={route.code} />;
   return (
-    <SettingsProvider key={user.id}>
-      <SignedIn name={user.username ?? user.name} />
+    <SettingsProvider>
+      <SignedIn name="Owner" />
     </SettingsProvider>
   );
 }

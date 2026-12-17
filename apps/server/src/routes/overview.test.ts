@@ -83,11 +83,6 @@ const overviewSchema = z.object({
 });
 
 describe("GET /api/overview", () => {
-  test("requires a session", async () => {
-    const h = await harness();
-    expect((await h.app.request(url(h.ctx, "/api/overview"))).status).toBe(401);
-  });
-
   test("one call carries every account with its snapshot, ordered by provider then creation", async () => {
     const h = await harness();
     // Created out of provider order on purpose; codex precedes claude in enums.ts.
@@ -189,16 +184,6 @@ describe("PATCH /api/connections/:id", () => {
     expect((await patch(row.id, {})).status).toBe(400);
     expect((await patch("nope", { name: "A" })).status).toBe(404);
   });
-
-  test("needs a session", async () => {
-    const h = await harness();
-    const row = addConnection(h, "codex", "a1", "Codex");
-    const response = await h.app.request(url(h.ctx, `/api/connections/${row.id}`), {
-      ...jsonPost(h.ctx, { name: "A" }),
-      method: "PATCH",
-    });
-    expect(response.status).toBe(401);
-  });
 });
 
 describe("GET /api/connections/:id", () => {
@@ -267,10 +252,5 @@ describe("settings routes", () => {
       bodies.map(() => ({ error: "invalid_body" })),
     );
     expect(h.ctx.settings.get()).toEqual(full);
-  });
-
-  test("requires a session", async () => {
-    const h = await harness();
-    expect((await h.app.request(url(h.ctx, "/api/settings"))).status).toBe(401);
   });
 });

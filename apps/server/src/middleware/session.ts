@@ -13,21 +13,32 @@ export type Env = {
   };
 };
 
+const epoch = new Date(0);
+const localOwnerSession: SessionInfo = {
+  user: {
+    id: "local-owner",
+    name: "Owner",
+    email: "owner@local",
+    emailVerified: true,
+    createdAt: epoch,
+    updatedAt: epoch,
+  },
+  session: {
+    id: "local-session",
+    userId: "local-owner",
+    token: "local",
+    createdAt: epoch,
+    updatedAt: epoch,
+    expiresAt: new Date(8_640_000_000_000_000),
+  },
+};
+
 /**
- * Requires a valid Better Auth session; sets `session` on the context. The signed
- * cookie cache is bypassed so sign-out and revocation take effect at once.
+ * Auth is disabled in this internal fork; always attaches the local owner session.
  */
-export function requireSession(ctx: AppContext): MiddlewareHandler<Env> {
+export function requireSession(_ctx: AppContext): MiddlewareHandler<Env> {
   return async (c, next) => {
-    const headers = new Headers();
-    const cookie = c.req.header("cookie");
-    if (cookie) headers.set("cookie", cookie);
-    const session = await ctx.auth.api.getSession({
-      headers,
-      query: { disableCookieCache: true },
-    });
-    if (!session) return c.json({ error: "authentication_required" }, 401);
-    c.set("session", session);
+    c.set("session", localOwnerSession);
     await next();
     return undefined;
   };

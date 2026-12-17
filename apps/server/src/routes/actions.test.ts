@@ -125,14 +125,4 @@ describe("account actions route", () => {
     expect((await send()).status).toBe(200);
     expect(s.connector.calls.filter((c) => c.startsWith("action:"))).toHaveLength(1);
   });
-
-  test("a signed-out caller cannot trigger an action", async () => {
-    const s = await connectedCodex({});
-    const response = await s.app.request(
-      url(s.ctx, `/api/connections/${s.connectionId}/actions`),
-      jsonPost(s.ctx, { action: "consume_reset_credit", creditId: "credit-1", confirm: true }),
-    );
-    expect(response.status).toBe(401);
-    expect(s.connector.calls.some((c) => c.startsWith("action:"))).toBe(false);
-  });
 });

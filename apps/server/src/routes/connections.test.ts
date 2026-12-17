@@ -39,13 +39,6 @@ async function harness() {
 }
 
 describe("providers and attempts", () => {
-  test("everything requires a session", async () => {
-    const { ctx, app } = await harness();
-    expect((await app.request(url(ctx, "/api/providers"))).status).toBe(401);
-    expect((await app.request(url(ctx, "/api/connections"))).status).toBe(401);
-    expect((await app.request(url(ctx, "/api/attempts"), jsonPost(ctx, {}))).status).toBe(401);
-  });
-
   test("only enabled connectors are listed and usable", async () => {
     const { get, post } = await harness();
     const providers = z

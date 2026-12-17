@@ -9,11 +9,9 @@ import { ErrorNotice } from "../ui/error-notice.tsx";
 import type { NotificationsView } from "../lib/use-notifications.ts";
 import { TopBar } from "./top-bar.tsx";
 
-// The dialogs are rarely opened, so their code loads on first use and is fetched ahead once the page is idle.
+// The dialog is rarely opened, so its code loads on first use and is fetched ahead once the page is idle.
 const loadSettings = () => import("./settings-dialog.tsx");
-const loadAccount = () => import("./account-dialog.tsx");
 const SettingsDialog = lazyNamed(loadSettings, "SettingsDialog");
-const AccountDialog = lazyNamed(loadAccount, "AccountDialog");
 
 /** The settings could not load. The pages show the defaults until they do. */
 function SettingsFailed() {
@@ -47,15 +45,12 @@ export function Shell(props: {
   readonly children: ReactNode;
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [accountOpen, setAccountOpen] = useState(false);
   // A dialog is mounted from its first open on, so closing it keeps the exit and the focus return.
   const [settingsUsed, setSettingsUsed] = useState(false);
-  const [accountUsed, setAccountUsed] = useState(false);
   const { loadFailed } = useSettings();
   useEffect(() => {
     const prefetch = (): void => {
       void loadSettings();
-      void loadAccount();
     };
     if (typeof requestIdleCallback === "function") {
       const handle = requestIdleCallback(prefetch);
@@ -74,10 +69,6 @@ export function Shell(props: {
           setSettingsUsed(true);
           setSettingsOpen(true);
         }}
-        onAccount={() => {
-          setAccountUsed(true);
-          setAccountOpen(true);
-        }}
       />
       {loadFailed ? <SettingsFailed /> : null}
       {props.children}
@@ -90,9 +81,6 @@ export function Shell(props: {
             onAccountsChanged={props.onAccountsChanged}
             onClose={() => setSettingsOpen(false)}
           />
-        ) : null}
-        {accountUsed ? (
-          <AccountDialog open={accountOpen} onClose={() => setAccountOpen(false)} />
         ) : null}
       </Suspense>
     </div>
